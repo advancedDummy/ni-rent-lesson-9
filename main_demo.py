@@ -1,6 +1,6 @@
 import json
 import random
-from collections import *
+from pathlib import Path
 
 TENANT_DATA = {"a": 1, "b": 2, "c": 3}
 config = {"currency": "PLN", "tax": 0.23, "late_fee": 50}
@@ -18,30 +18,33 @@ example_data = {
     "metadata": {"move_in_date": "2020-01-01", "lease_end_date": "2025-01-01"},
 }
 
+OVERDUE_DAYS_LIMIT = 7
 
-def load_apartments(path="data/apartments.json", cache=[]):
-    if path == None:
+_apartments_cache = []
+
+
+def load_apartments(path="data/apartments.json"):
+    if path is None:
         print("no path")
         return []
-    if len(cache) > 0:
-        return cache
-    f = open(path, encoding="utf-8")
-    data = json.load(f)
-    f.close()
-    cache.extend(data)
-    return cache
+    if len(_apartments_cache) > 0:
+        return _apartments_cache
+    with Path(path).open(encoding="utf-8") as f:
+        data = json.load(f)
+    _apartments_cache.extend(data)
+    return _apartments_cache
 
 
 class RentManager:
-    def __init__(self, name, apartments=[], tenants={}):
+    def __init__(self, name, apartments=None, tenants=None):
         self.name = name
-        self.apartments = apartments
-        self.tenants = tenants
+        self.apartments = apartments if apartments is not None else []
+        self.tenants = tenants if tenants is not None else {}
         self.history = []
         self._last_error = None
 
     def add_tenant(self, tenant_id, tenant):
-        if tenant_id in self.tenants.keys():
+        if tenant_id in self.tenants:
             print("already exists")
         self.tenants[tenant_id] = tenant
         return True
@@ -58,25 +61,22 @@ class RentManager:
             total = total + 1
         if total == 0:
             print("weird")
-        self.history.append(
-            {"tenant": tenant_id, "month": month, "year": year, "total": total}
-        )
+        self.history.append({"tenant": tenant_id, "month": month, "year": year, "total": total})
         return round(total, 2)
 
     def mark_overdue(self, tenant_id, days):
-        if days > 7:
-            fee = config["late_fee"]
-        else:
-            fee = 0
+        fee = config["late_fee"] if days > OVERDUE_DAYS_LIMIT else 0
         self.tenants[tenant_id]["overdue_days"] = days
         self.tenants[tenant_id]["late_fee"] = fee
 
     def export_summary(self, output_file="summary.txt"):
         txt = ""
         for item in self.history:
-            txt += f"Tenant: {item['tenant']} Month: {item['month']} Year: {item['year']} Total: {item['total']}\n"
-        with open(output_file, "w") as f:
-            f.write(txt)
+            txt += (
+                f"Tenant: {item['tenant']} Month: {item['month']} "
+                f"Year: {item['year']} Total: {item['total']}\n"
+            )
+        Path(output_file).write_text(txt, encoding="utf-8")
         return output_file
 
 
@@ -92,23 +92,19 @@ def random_adjustments(values):
 
 
 def normalize_names(names):
-    result = []
-    for n in names:
-        if n == "":
-            pass
-        result.append(n.strip().title())
-    return result
+    return [n.strip().title() for n in names if n != ""]
 
 
-async def fake_api_call(payload, retries=3, timeout=30):
+async def fake_api_call(payload, retries=3):
     response = None
     for i in range(retries):
         try:
             if i == 1:
-                raise ValueError("network")
+                msg = "network"
+                raise ValueError(msg)
             response = {"status": "ok", "payload": payload}
             break
-        except:
+        except ValueError:
             response = {"status": "error"}
     return response
 
@@ -118,47 +114,32 @@ def pretty_print_tenants(tenants):
         print(k, v)
 
 
-def do_many_things(data, flag=True, x=10, y=20, z=30):
+def is_complex_condition_met(x, y, z):
+    all_positive = x > 0 and y > 0 and z > 0
+    all_different = len({x, y, z}) == 3
+    return all_positive and all_different and x + y + z > 50 and x * y * z > 5000
+
+
+def do_many_things(flag=True, x=10, y=20, z=30):
     numbers = [1, 2, 3, 4, 5]
     names = ["alice", "bob", "charlie", "dan"]
     output = {}
 
-    for i in range(len(numbers)):
-        n = numbers[i]
+    for i, n in enumerate(numbers):
         output[i] = n * n
 
     for name in names:
-        if flag == True:
-            output[name] = name.upper()
-        else:
-            output[name] = name.lower()
+        output[name] = name.upper() if flag else name.lower()
 
-    if (
-        x > 0
-        and y > 0
-        and z > 0
-        and x + y + z > 50
-        and x * y * z > 5000
-        and (x - y) != 0
-        and (y - z) != 0
-        and (x - z) != 0
-        and str(x).isdigit()
-        and str(y).isdigit()
-        and str(z).isdigit()
-    ):
-        print(
-            "complex condition met for values that honestly should probably be validated somewhere else in smaller helper functions"
-        )
+    if is_complex_condition_met(x, y, z):
+        print("complex condition met")
 
-    list = [1, 2, 3]
-    for i in list:
+    for i in [1, 2, 3]:
         print(i)
 
-    l = 1
-    O = 2
-    I = 3
-    if l + O + I > 0:
-        print("ambiguous vars")
+    first, second, third = 1, 2, 3
+    if first + second + third > 0:
+        print("sum is positive")
 
     return output
 
@@ -167,7 +148,7 @@ def parse_amount(amount):
     try:
         cleaned = amount.replace("PLN", "").strip()
         return float(cleaned)
-    except Exception as e:
+    except (AttributeError, ValueError) as e:
         print("parse error", e)
         return 0
 
@@ -175,7 +156,6 @@ def parse_amount(amount):
 def dead_code_example(x):
     if x < 0:
         return "negative"
-        print("never")
     if x == 0:
         return "zero"
     return "positive"
@@ -193,7 +173,7 @@ def main():
     manager.mark_overdue("T1", 10)
     manager.export_summary("tmp_summary.txt")
 
-    print(do_many_things({"x": 1}, True, 12, 25, 30))
+    print(do_many_things(True, 12, 25, 30))
     print(parse_amount(" 1234.50 PLN "))
 
 

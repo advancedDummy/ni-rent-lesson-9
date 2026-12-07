@@ -1,2 +1,24 @@
+line-length = 100
+
 [lint]
 select = ["ALL"]
+ignore = [
+    "D",        # brak docstringów - zbyt rygorystyczne dla projektu szkolnego
+    "ANN",      # brak adnotacji typów
+    "T201",     # print() jest tu normalnym sposobem wypisywania wyników
+    "CPY001",   # brak notki o prawach autorskich
+    "COM812",   # konflikt z formatterem
+    "FBT",      # argumenty logiczne (boolean)
+    "PLR2004",  # "magiczne" liczby w porównaniach
+    "S311",     # random() nie jest tu używany kryptograficznie
+    "EM",       # komunikaty w wyjątkach jako literały są czytelne
+    "TRY003",   # j.w.
+    "PTH123",   # open() zamiast Path.open()
+    "DTZ007",   # daty bez strefy czasowej są tu wystarczające
+    "TRY301",   # celowy raise w try w funkcji demonstracyjnej
+]
+
+[lint.per-file-ignores]
+"tests/*" = ["S101", "N806", "E501", "PT011", "PT012"]  # assert, długie linie itp. w testach
+"src/models.py" = ["S101"]
+"main.py" = ["E501"]
